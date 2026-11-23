@@ -1,0 +1,17 @@
+{
+  "description": "agent-receipt: plan review on ExitPlanMode's permission request. Opens a local review page, writes a signed receipt of your decision, and answers the waiting agent. If anything goes wrong it prints nothing, so Claude Code asks as usual.",
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/agent-receipt/scripts/agent-receipt.js\" hook",
+            "timeout": 86400
+          }
+        ]
+      }
+    ]
+  }
+}

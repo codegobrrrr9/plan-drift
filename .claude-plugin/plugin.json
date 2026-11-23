@@ -1,0 +1,10 @@
+{
+  "name": "agent-receipt",
+  "version": "0.1.0",
+  "description": "Review your coding agent's plan in a local page and keep a signed, hash-chained receipt of every decision, cross-checked against the agent's own session log.",
+  "author": { "name": "codegobrrrr9", "url": "https://github.com/codegobrrrr9" },
+  "homepage": "https://github.com/codegobrrrr9/agent-receipt",
+  "repository": "https://github.com/codegobrrrr9/agent-receipt",
+  "license": "MIT",
+  "keywords": ["plan-review", "approval", "receipt", "audit", "claude-code", "human-in-the-loop"]
+}

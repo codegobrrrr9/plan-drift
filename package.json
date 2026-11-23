@@ -1,0 +1,12 @@
+{
+  "name": "agent-receipt",
+  "version": "0.1.0",
+  "description": "Review your coding agent's plan in a local page and keep a signed, hash-chained receipt of every decision, cross-checked against the agent's own session log. Zero dependencies.",
+  "type": "module",
+  "bin": { "agent-receipt": "./skills/agent-receipt/scripts/agent-receipt.js" },
+  "scripts": { "test": "node --test tests/*.test.js" },
+  "repository": { "type": "git", "url": "https://github.com/codegobrrrr9/agent-receipt" },
+  "keywords": ["agent-skills", "claude-code", "plan-review", "approval", "receipt", "audit", "human-in-the-loop", "hooks"],
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}
