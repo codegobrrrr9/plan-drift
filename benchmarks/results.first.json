@@ -1,0 +1,56 @@
+{
+  "tamper": {
+    "trials": 200,
+    "caught": 200,
+    "perEdit": {
+      "change a verdict": {
+        "trials": 21,
+        "caught": 21
+      },
+      "edit a comment": {
+        "trials": 24,
+        "caught": 24
+      },
+      "change the plan hash": {
+        "trials": 26,
+        "caught": 26
+      },
+      "delete a middle receipt": {
+        "trials": 29,
+        "caught": 29
+      },
+      "delete the newest receipt(s)": {
+        "trials": 20,
+        "caught": 20
+      },
+      "insert a forged receipt": {
+        "trials": 29,
+        "caught": 29
+      },
+      "swap two receipts": {
+        "trials": 25,
+        "caught": 25
+      },
+      "replace the key": {
+        "trials": 26,
+        "caught": 26
+      }
+    },
+    "stolenKeyRewrite": {
+      "trials": 20,
+      "caught": 0
+    }
+  },
+  "receiptWriteMs": {
+    "median": 54.7,
+    "worst": 130.89,
+    "firstCallWithKeyCreation": 4.45
+  },
+  "hookToUrlMs": {
+    "runs": 20,
+    "median": 104,
+    "worst": 134
+  },
+  "node": "v24.18.1",
+  "platform": "win32"
+}
