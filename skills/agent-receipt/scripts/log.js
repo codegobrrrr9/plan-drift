@@ -12,6 +12,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readLines, MAX_LINE } from './read.js';
 import { roots, guard } from './paths.js';
+import { extractPlanFiles } from './drift.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const normPlan = (s) => String(s).replace(/\s+/g, ' ').trim();
@@ -29,7 +30,7 @@ export function findLog(sessionId, env = process.env) {
 }
 
 export async function readPlanCalls(file) {
-  const calls = [], byId = new Map();
+  const calls = [], byId = new Map(), seenTools = new Set();
   let current = null;
   for await (const { text } of readLines(file)) {
     if (text.length > MAX_LINE) continue;
@@ -41,9 +42,13 @@ export async function readPlanCalls(file) {
     for (const b of c) {
       if (!b) continue;
       if (b.type === 'tool_use') {
+        // The app writes the same tool_use into the log more than once (seen live, 2026-11-28). A repeat is not a new call:
+        // treating it as one would move "what happened after" onto a call that has no result.
+        if (b.name === 'ExitPlanMode' && byId.has(b.id)) { current = byId.get(b.id); continue; }
+        if (b.name !== 'ExitPlanMode') { if (b.id && seenTools.has(b.id)) continue; if (b.id) seenTools.add(b.id); }
         if (b.name === 'ExitPlanMode') {
           const plan = String(b.input && b.input.plan || '');
-          const call = { toolUseId: b.id, ts: o.timestamp || null, ...planHashes(plan), planChars: plan.length, planFilePath: (b.input && b.input.planFilePath) || null, result: null, after: { edits: [], commands: 0, tools: 0, prompts: 0 } };
+          const call = { toolUseId: b.id, ts: o.timestamp || null, cwd: o.cwd || null, ...planHashes(plan), planChars: plan.length, planFiles: extractPlanFiles(plan), planFilePath: (b.input && b.input.planFilePath) || null, result: null, after: { edits: [], reads: [], commands: 0, tools: 0, prompts: 0 } };
           calls.push(call); byId.set(b.id, call); current = call;
         } else if (current) {
           current.after.tools++;
@@ -52,6 +57,7 @@ export async function readPlanCalls(file) {
             const isPlanFile = p && (p === current.planFilePath || /[\\/]\.claude[\\/]plans[\\/]/.test(p));   // revising the plan file after a rejection is expected
             if (p && !isPlanFile && !current.after.edits.includes(p)) current.after.edits.push(p);
           }
+          else if (b.name === 'Read') { const p = b.input && b.input.file_path; if (p && current.after.reads.length < 500 && !current.after.reads.includes(p)) current.after.reads.push(p); }
           else if (b.name === 'Bash' || b.name === 'PowerShell') current.after.commands++;
         }
       } else if (b.type === 'tool_result' && byId.has(b.tool_use_id)) {

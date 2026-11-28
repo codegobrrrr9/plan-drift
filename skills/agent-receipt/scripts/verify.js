@@ -8,6 +8,7 @@
 // It reports what the log shows. It cannot say the agent understood the feedback.
 
 import { findLog, readPlanCalls } from './log.js';
+import { driftOf } from './drift.js';
 
 export const marker = (id) => `[agent-receipt:${id}]`;
 
@@ -32,13 +33,14 @@ export async function crossCheck(receipt, env = process.env, cache = new Map()) 
   const approved = !r.isError && /approved your plan/i.test(r.text);
   const rejected = r.isError;
   if (receipt.verdict === 'approve') {
-    if (approved) return { status: 'DELIVERED', detail: `the log shows the plan approved; ${then}` };
+    if (approved) { const d = driftOf(call); return { status: 'DELIVERED', drift: d.status, detail: `the log shows the plan approved; ${then}; ${d.summary}` }; }
     return { status: 'MISMATCH', detail: 'you approved, but the log shows the plan call was ' + (rejected ? 'rejected' : 'not approved') };
   }
   if (approved) return { status: 'MISMATCH', detail: `you chose ${receipt.verdict}, but the log shows the plan approved` };
-  const seen = r.text.includes(marker(receipt.id));
+  const observed = /^observed/.test(receipt.source || '');                    // observe mode: no reviewer message, so no marker to look for
+  const seen = observed || r.text.includes(marker(receipt.id));
   const nextPlan = calls[idx + 1];
   const deviated = call.after.edits.length > 0;                                // files (other than the plan file) edited before any new plan
   const followed = !deviated ? 'FOLLOWED' : 'DEVIATED';
-  return { status: seen ? 'DELIVERED' : 'DELIVERED (no marker)', follow: followed, detail: `${seen ? 'your message is in the log' : 'a rejection is in the log, but your message is not visible in it'}; ${followed === 'FOLLOWED' ? (nextPlan ? 'the agent proposed a new plan' : 'no file edits followed') : 'the agent edited ' + call.after.edits.length + ' file(s) before any new plan'}` };
+  return { status: seen ? 'DELIVERED' : 'DELIVERED (no marker)', follow: followed, detail: `${observed ? 'the log shows the plan rejected' : seen ? 'your message is in the log' : 'a rejection is in the log, but your message is not visible in it'}; ${followed === 'FOLLOWED' ? (nextPlan ? 'the agent proposed a new plan' : 'no file edits followed') : 'the agent edited ' + call.after.edits.length + ' file(s) before any new plan'}` };
 }

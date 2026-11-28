@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rename
 import { join } from 'node:path';
 import { roots, guard } from './paths.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export function canonical(v) {
   if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
@@ -106,6 +106,10 @@ export function createReceipt(fields, env = process.env) {
       v: 1, id: 'r-' + randomBytes(4).toString('hex'), seq, time: new Date().toISOString(),
       session: fields.session, host: fields.host, subject: fields.subject, verdict: fields.verdict,
       annotations: fields.annotations || [], general: fields.general || '', reviewer: fields.reviewer || null,
+      // optional, added in 0.2.0: how the decision was captured. An old receipt has neither field and verifies the same way.
+      //   source 'review-page' (default, the reviewer answered in the page), 'observed' (a hook saw the app approve it),
+      //   'observed-log' (reconstructed afterwards from the agent's own session log)
+      ...(fields.source ? { source: fields.source } : {}), ...(fields.observed ? { observed: fields.observed } : {}),
       prev: last ? last.receipt.hash : 'genesis', keyId: key.keyId, tool: 'agent-receipt ' + VERSION,
     };
     const hash = sha256(canonical(body));

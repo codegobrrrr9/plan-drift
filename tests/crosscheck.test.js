@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, symlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, symlinkSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -118,10 +118,10 @@ test('setup: a dry run writes nothing, --apply adds the hook with a backup, runn
   const settings = join(iso.claude, 'settings.json');
   writeFileSync(settings, JSON.stringify({ theme: 'dark', hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] }] } }));
   const before = readFileSync(settings, 'utf8');
-  const dry = run(iso, ['setup']);
+  const dry = run(iso, ['setup', '--mode', 'review']);
   assert.equal(dry.status, 0); assert.match(dry.out, /Dry run: nothing was written/);
   assert.equal(readFileSync(settings, 'utf8'), before);
-  const applied = run(iso, ['setup', '--apply']);
+  const applied = run(iso, ['setup', '--mode', 'review', '--apply']);
   assert.equal(applied.status, 0, applied.all);
   const j = JSON.parse(readFileSync(settings, 'utf8'));
   assert.equal(j.theme, 'dark'); assert.equal(j.hooks.PreToolUse.length, 1, 'existing hooks are kept');
@@ -129,17 +129,25 @@ test('setup: a dry run writes nothing, --apply adds the hook with a backup, runn
   assert.match(j.hooks.PermissionRequest[0].hooks[0].command, /agent-receipt\.js" hook$/);
   assert.equal(j.hooks.PermissionRequest[0].hooks[0].timeout, 86400);
   assert.equal(readFileSync(settings + '.bak-agent-receipt', 'utf8'), before, 'a backup of the original');
-  assert.match(run(iso, ['setup', '--apply']).out, /already installed/);
+  assert.match(run(iso, ['setup', '--mode', 'review', '--apply']).out, /already installed/);
   // a conflicting ExitPlanMode hook from another tool
   const iso2 = isolate();
   writeFileSync(join(iso2.claude, 'settings.json'), JSON.stringify({ hooks: { PermissionRequest: [{ matcher: 'ExitPlanMode', hooks: [{ type: 'command', command: 'plannotator' }] }] } }));
-  const c = run(iso2, ['setup', '--apply']);
+  const c = run(iso2, ['setup', '--mode', 'review', '--apply']);
   assert.equal(c.status, 1); assert.match(c.out, /another PermissionRequest hook for ExitPlanMode/);
+  // observe mode never answers a permission request, so another tool's hook is not a conflict
+  const o = run(iso2, ['setup', '--apply']);
+  assert.equal(o.status, 0, o.all); assert.match(o.out, /mode: observe/);
+  const oj = JSON.parse(readFileSync(join(iso2.claude, 'settings.json'), 'utf8'));
+  assert.deepEqual(Object.keys(oj.hooks).sort(), ['PermissionRequest', 'PostToolUse', 'PreToolUse', 'SessionEnd', 'SessionStart', 'Stop']);
+  assert.equal(oj.hooks.PermissionRequest[0].hooks[0].command, 'plannotator');
+  assert.match(oj.hooks.Stop[0].hooks[0].command, /agent-receipt\.js" observe$/);
+  rmSync(join(iso2.claude, 'settings.json.bak-agent-receipt'), { force: true });
   assert.ok(!existsSync(join(iso2.claude, 'settings.json.bak-agent-receipt')));
   // invalid JSON
   const iso3 = isolate();
   writeFileSync(join(iso3.claude, 'settings.json'), '{ not json');
-  const bad = run(iso3, ['setup', '--apply']);
+  const bad = run(iso3, ['setup', '--mode', 'review', '--apply']);
   assert.equal(bad.status, 1); assert.equal(readFileSync(join(iso3.claude, 'settings.json'), 'utf8'), '{ not json');
 });
 

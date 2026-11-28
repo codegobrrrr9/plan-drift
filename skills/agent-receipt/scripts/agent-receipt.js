@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // agent-receipt: review your agent's plan in a local page, and keep a signed receipt of every decision.
-//   agent-receipt setup   [--apply] [--scope user|project]   show (or write) the Claude Code hook
+//   agent-receipt setup   [--mode observe|review] [--apply] [--scope user|project]   show (or write) the Claude Code hooks
+//   agent-receipt observe / settle                           observe mode: hook entry point (records, prints nothing) / settle pending plans from the log
 //   agent-receipt hook                                       run by Claude Code on ExitPlanMode (reads the hook JSON on stdin)
 //   agent-receipt receipts [--n 20]                          list decisions
 //   agent-receipt show <id|seq>                              one receipt
@@ -8,7 +9,7 @@
 //   agent-receipt export <id|seq> [--out file]               a standalone proof anyone can verify with the public key inside
 //   agent-receipt demo    [--no-open]                        the review page on a made-up plan (nothing is recorded in your real store)
 
-import { realpathSync, readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, mkdtempSync } from 'node:fs';
+import { realpathSync, readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,9 @@ import { roots, guard } from './paths.js';
 import { runHook, openBrowser } from './hook.js';
 import { readReceipts, verifyChain, proofOf, verifyProof, VERSION, publicInfo } from './receipt.js';
 import { crossCheck } from './verify.js';
+import { findLog, readPlanCalls } from './log.js';
+import { driftOf } from './drift.js';
+import { observe, settle } from './observe.js';
 
 const out = (s = '') => process.stdout.write(s + '\n');
 const err = (s = '') => process.stderr.write(s + '\n');
@@ -32,11 +36,16 @@ const SELF = fileURLToPath(import.meta.url);
 function help() {
   return `agent-receipt ${VERSION}: review your agent's plan in a local page, and keep a signed receipt of every decision.
 
-  setup [--apply] [--scope user|project]   show the Claude Code hook; --apply writes it (nothing is written without --apply)
+  setup [--mode observe|review] [--apply] [--scope user|project]
+        show the Claude Code hooks; --apply writes them (nothing is written without --apply). observe (default) records decisions in the
+        background and leaves the app's own approve/reject alone; review opens a review page and answers for you
+  settle               write receipts for plans still pending, from the agent's own session log (a Stop hook does this by itself in observe mode)
   receipts [--n 20]    list decisions            show <id|seq>   one receipt            export <id|seq> [--out f]   a standalone proof
   verify [--no-log] [--json] [--proof file]
         check the chain (edited, removed, reordered, re-signed receipts are named), then read the agent's own session log and say,
         for each decision, whether the log shows it was delivered and what the agent did next
+  drift [session-id|file.jsonl] [--json]
+        did the agent stay inside the plan it was approved for? plan file names vs files edited, from the log; needs no receipts
   demo [--no-open]     the review page on a made-up plan; nothing goes in your real receipt store
 
 Receipts are signed with a local Ed25519 key. That makes them tamper-evident and checkable by anyone with the public key; it does not
@@ -46,9 +55,25 @@ prove who was at the keyboard. Nothing is sent anywhere.`;
 // ---- setup ----
 export function hookEntry() { return { matcher: 'ExitPlanMode', hooks: [{ type: 'command', command: `node "${SELF.replace(/\\/g, '/')}" hook`, timeout: 86400 }] }; }
 
-export function planSetup(current) {
+// observe mode: three small hooks that only record. They never answer a permission request, so the app's own approve/reject is untouched.
+const observeCmd = () => `node "${SELF.replace(/\\/g, '/')}" observe`;
+export function observeEntries() {
+  const h = [{ type: 'command', command: observeCmd(), timeout: 20 }];
+  return { PreToolUse: { matcher: 'ExitPlanMode', hooks: h }, PostToolUse: { matcher: 'ExitPlanMode', hooks: h }, Stop: { hooks: h }, SessionStart: { hooks: h }, SessionEnd: { hooks: h } };
+}
+const isOurs = (e) => e && (e.hooks || []).some(x => /agent-receipt/.test(x.command || ''));
+
+export function planSetup(current, mode = 'review') {
   const next = JSON.parse(JSON.stringify(current || {}));
   next.hooks = next.hooks || {};
+  if (mode === 'observe') {
+    const want = observeEntries(), added = [];
+    for (const [ev, entry] of Object.entries(want)) {
+      const list = next.hooks[ev] = next.hooks[ev] || [];
+      if (!list.some(isOurs)) { list.push(entry); added.push(ev); }
+    }
+    return { next, change: added.length ? 'add' : 'none', added, entries: want, note: added.length ? null : 'agent-receipt observe hooks are already installed.', conflict: null };
+  }
   const list = next.hooks.PermissionRequest = next.hooks.PermissionRequest || [];
   const existing = list.filter(e => e && e.matcher && /ExitPlanMode/.test(e.matcher));
   const ours = existing.find(e => (e.hooks || []).some(h => /agent-receipt/.test(h.command || '')));
@@ -62,10 +87,12 @@ function cmdSetup(f, env, cwd) {
   const file = scope === 'project' ? join(cwd, '.claude', 'settings.json') : roots(env).settings;
   let current = {};
   if (existsSync(file)) { try { current = JSON.parse(readFileSync(file, 'utf8')); } catch { err(`${file} is not valid JSON, so nothing was changed. Fix it first.`); return 1; } }
-  const plan = planSetup(current);
+  const mode = f.mode === 'review' ? 'review' : 'observe';
+  const plan = planSetup(current, mode);
   out(`settings file: ${file}`);
   if (plan.change === 'none') { out(plan.note); return 0; }
-  out('hook to add under hooks.PermissionRequest:\n' + JSON.stringify(hookEntry(), null, 2));
+  if (mode === 'observe') out(`mode: observe. Records plan decisions in the background; the app's own approve/reject is untouched. Hooks to add (${plan.added.join(', ')}):\n` + JSON.stringify(Object.fromEntries(plan.added.map(ev => [ev, [plan.entries[ev]]])), null, 2));
+  else out('mode: review (opens a review page, answers the permission request). Hook to add under hooks.PermissionRequest:\n' + JSON.stringify(hookEntry(), null, 2));
   if (plan.conflict) { out('\nwarning: ' + plan.conflict); if (f.apply) { err('not applied because of that conflict.'); return 1; } }
   if (!f.apply) { out('\nDry run: nothing was written. Run again with --apply to add it (a backup of the file is kept next to it).'); return 0; }
   guard(file, env);
@@ -80,7 +107,13 @@ function cmdSetup(f, env, cwd) {
 const one = (env, ref) => { const all = readReceipts(env).filter(x => x.receipt); return all.find(x => x.receipt.id === ref || String(x.receipt.seq) === String(ref) || x.receipt.id === 'r-' + ref); };
 const day = (t) => { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
-function cmdReceipts(f, env) {
+// a rejection fires no hook event, so reading receipts first settles whatever the log already shows
+async function settleFirst(env) {
+  try { const s = await settle(env, err); if (s.done.length) out(`(settled ${s.done.length} pending decision(s) from the agent's log first)\n`); } catch {}
+}
+
+async function cmdReceipts(f, env) {
+  await settleFirst(env);
   const all = readReceipts(env).filter(x => x.receipt);
   if (!all.length) { out('no receipts yet.'); return 0; }
   for (const { receipt: r } of all.slice(-(Number(f.n) || 20))) out(`${String(r.seq).padStart(4)}  ${r.id}  ${day(r.time)}  ${r.verdict.padEnd(15)} ${(r.session.project || '').padEnd(16)} ${r.subject.title.slice(0, 50)}`);
@@ -110,6 +143,7 @@ async function cmdVerify(a, env, cwd) {
     out(r.ok ? 'proof ok: the receipt is unedited and signed by the key in the file.' : 'proof FAILED: ' + r.problems.join('; '));
     return r.ok ? 0 : 1;
   }
+  if (!a.flags.json && !a.flags['no-log']) await settleFirst(env);
   const chain = verifyChain(env);
   const rows = [];
   const cache = new Map();
@@ -133,6 +167,30 @@ async function cmdVerify(a, env, cwd) {
   return chain.ok ? 0 : 1;
 }
 
+// ---- drift: needs no receipts, reads only the agent's own log ----
+function latestLog(env) {
+  const base = roots(env).projects; let best = null;
+  let dirs; try { dirs = readdirSync(guard(base, env)); } catch { return null; }
+  for (const d of dirs) { let fs; try { fs = readdirSync(join(base, d)); } catch { continue; } for (const n of fs) if (n.endsWith('.jsonl')) { const p = join(base, d, n); const m = statSync(p).mtimeMs; if (!best || m > best.m) best = { p, m }; } }
+  return best && best.p;
+}
+async function cmdDrift(a, env, cwd) {
+  const ref = a._[1] || 'latest';
+  const file = ref === 'latest' ? latestLog(env) : (existsSync(resolve(cwd, ref)) ? resolve(cwd, ref) : findLog(ref, env));
+  if (!file) { err('no session log found for "' + ref + '". Give a session id, a .jsonl path, or nothing for the most recent log.'); return 1; }
+  const calls = await readPlanCalls(file);
+  if (a.flags.json) { out(JSON.stringify(calls.map(c => ({ ts: c.ts, result: c.result ? (c.result.isError ? 'rejected' : 'approved') : 'none', ...driftOf(c) })), null, 2)); return 0; }
+  if (!calls.length) { out('no plan was proposed in this session.'); return 0; }
+  calls.forEach((c, i) => {
+    const verdict = !c.result ? 'no result' : c.result.isError ? 'rejected' : 'approved';
+    if (verdict !== 'approved') { out(`plan ${i + 1}: ${verdict}`); return; }
+    const d = driftOf(c);
+    out(`plan ${i + 1}: approved, ${d.status}`); out('        ' + d.summary);
+  });
+  out('\nThis compares file names in the plan with files the agent edited. It cannot see what an edit did, and a plan that names no files cannot be checked.');
+  return 0;
+}
+
 // ---- demo ----
 async function cmdDemo(f, env) {
   const tmp = mkdtempSync(join(tmpdir(), 'agent-receipt-demo-'));
@@ -154,11 +212,24 @@ export async function main(argv, env = process.env) {
     try { const o = await runHook({ raw, env, log: err }); if (o) process.stdout.write(o); } catch (e) { err('agent-receipt: ' + (e && e.message || e)); }
     return 0;                                                    // always 0: on any failure Claude Code falls back to its own prompt
   }
+  if (cmd === 'observe') {
+    let raw = ''; process.stdin.setEncoding('utf8');
+    for await (const c of process.stdin) raw += c;
+    try { await observe({ raw, env, log: err }); } catch (e) { err('agent-receipt: ' + (e && e.message || e)); }
+    return 0;                                                    // prints nothing, always 0: it only records
+  }
+  if (cmd === 'settle') {
+    const s = await settle(env, err);
+    out(s.done.length ? s.done.map(d => `wrote receipt ${d.id} (${d.verdict}, from the session log)`).join('\n') : 'nothing to settle.');
+    if (s.left.length) out(`${s.left.length} plan(s) still undecided in the log.`);
+    return 0;
+  }
   if (cmd === 'setup') return cmdSetup(a.flags, env, cwd);
-  if (cmd === 'receipts') return cmdReceipts(a.flags, env);
+  if (cmd === 'receipts') return await cmdReceipts(a.flags, env);
   if (cmd === 'show') return cmdShow(a, env);
   if (cmd === 'export') return cmdExport(a, env, cwd);
   if (cmd === 'verify') return cmdVerify(a, env, cwd);
+  if (cmd === 'drift') return cmdDrift(a, env, cwd);
   if (cmd === 'demo') return cmdDemo(a.flags, env);
   err(`unknown command "${cmd}". Run agent-receipt help.`); return 2;
 }
