@@ -158,5 +158,5 @@ test('runs through a junction (the way ~/.claude/skills links a skill), and help
   symlinkSync(scripts, link, 'junction');
   const r = run(iso, ['help'], { cli: join(link, 'agent-receipt.js') });
   assert.equal(r.status, 0, r.all);
-  assert.match(r.out, /review your agent's plan in a local page/);
+  assert.match(r.out, /did your agent stay inside the plan you approved/);
 });
