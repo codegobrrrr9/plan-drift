@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// agent-receipt: review your agent's plan in a local page, and keep a signed receipt of every decision.
+// agent-receipt: did your agent stay inside the plan you approved? A drift check from its session log, and a signed receipt of each plan decision.
+//   agent-receipt drift   [session-id|file.jsonl] [--json]   plan file names vs files the agent edited, from the log
 //   agent-receipt setup   [--mode observe|review] [--apply] [--scope user|project]   show (or write) the Claude Code hooks
 //   agent-receipt observe / settle                           observe mode: hook entry point (records, prints nothing) / settle pending plans from the log
 //   agent-receipt hook                                       run by Claude Code on ExitPlanMode (reads the hook JSON on stdin)
@@ -34,7 +35,10 @@ export function parseArgs(argv) {
 const SELF = fileURLToPath(import.meta.url);
 
 function help() {
-  return `agent-receipt ${VERSION}: review your agent's plan in a local page, and keep a signed receipt of every decision.
+  return `agent-receipt ${VERSION}: did your agent stay inside the plan you approved? A drift check from its own session log, and a signed receipt of each plan decision.
+
+  drift [session-id|file.jsonl] [--json]
+        compare the files the approved plan names with the files the agent edited; needs no setup
 
   setup [--mode observe|review] [--apply] [--scope user|project]
         show the Claude Code hooks; --apply writes them (nothing is written without --apply). observe (default) records decisions in the
@@ -44,8 +48,6 @@ function help() {
   verify [--no-log] [--json] [--proof file]
         check the chain (edited, removed, reordered, re-signed receipts are named), then read the agent's own session log and say,
         for each decision, whether the log shows it was delivered and what the agent did next
-  drift [session-id|file.jsonl] [--json]
-        did the agent stay inside the plan it was approved for? plan file names vs files edited, from the log; needs no receipts
   demo [--no-open]     the review page on a made-up plan; nothing goes in your real receipt store
 
 Receipts are signed with a local Ed25519 key. That makes them tamper-evident and checkable by anyone with the public key; it does not
