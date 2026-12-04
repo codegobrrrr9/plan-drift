@@ -4,8 +4,8 @@ description: Checks whether a coding agent stayed inside the plan the user appro
 license: MIT
 metadata:
   author: codegobrrrr9
-  version: "0.2.0"
-  homepage: https://github.com/codegobrrrr9/agent-receipt
+  version: "0.2.1"
+  homepage: https://github.com/codegobrrrr9/plan-drift
 ---
 
 # agent-receipt

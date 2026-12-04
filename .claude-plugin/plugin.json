@@ -1,10 +1,10 @@
 {
-  "name": "agent-receipt",
-  "version": "0.2.0",
+  "name": "plan-drift",
+  "version": "0.2.1",
   "description": "Did your coding agent stay inside the plan you approved? Compares the files an approved plan names with the files the agent edited, from its own session log, and keeps a signed, hash-chained receipt of each plan decision.",
   "author": { "name": "codegobrrrr9", "url": "https://github.com/codegobrrrr9" },
-  "homepage": "https://github.com/codegobrrrr9/agent-receipt",
-  "repository": "https://github.com/codegobrrrr9/agent-receipt",
+  "homepage": "https://github.com/codegobrrrr9/plan-drift",
+  "repository": "https://github.com/codegobrrrr9/plan-drift",
   "license": "MIT",
   "keywords": ["plan-drift", "scope-creep", "plan-mode", "approval", "receipt", "audit", "claude-code"]
 }

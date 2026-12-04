@@ -35,7 +35,7 @@ export function parseArgs(argv) {
 const SELF = fileURLToPath(import.meta.url);
 
 function help() {
-  return `agent-receipt ${VERSION}: did your agent stay inside the plan you approved? A drift check from its own session log, and a signed receipt of each plan decision.
+  return `plan-drift ${VERSION}: did your agent stay inside the plan you approved? A drift check from its own session log, and a signed receipt of each plan decision.
 
   drift [session-id|file.jsonl] [--json]
         compare the files the approved plan names with the files the agent edited; needs no setup

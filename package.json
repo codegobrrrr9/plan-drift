@@ -1,11 +1,11 @@
 {
-  "name": "agent-receipt",
-  "version": "0.2.0",
+  "name": "plan-drift",
+  "version": "0.2.1",
   "description": "Did your coding agent stay inside the plan you approved? Compares the files an approved plan names with the files the agent edited (from its own session log), and keeps a signed, hash-chained receipt of each plan decision. Zero dependencies.",
   "type": "module",
-  "bin": { "agent-receipt": "./skills/agent-receipt/scripts/agent-receipt.js" },
+  "bin": { "plan-drift": "./skills/agent-receipt/scripts/agent-receipt.js", "agent-receipt": "./skills/agent-receipt/scripts/agent-receipt.js" },
   "scripts": { "test": "node --test tests/*.test.js" },
-  "repository": { "type": "git", "url": "https://github.com/codegobrrrr9/agent-receipt" },
+  "repository": { "type": "git", "url": "https://github.com/codegobrrrr9/plan-drift" },
   "keywords": ["agent-skills", "claude-code", "plan-drift", "scope-creep", "plan-mode", "approval", "receipt", "audit", "hooks"],
   "license": "MIT",
   "engines": { "node": ">=18" }

@@ -1,16 +1,18 @@
 <div align="center">
 
-# 🧾 agent-receipt
+# 🧾 plan-drift
 
 **Did your coding agent stay inside the plan you approved?**
 
 When you approve a plan, `agent-receipt drift` compares the files the plan names with the files the agent then edited, from the agent's own session log, and lists the edits the plan never mentioned. A signed, hash-chained receipt of each decision backs it up. It runs in the background: no page, no extra click. Zero dependencies. Nothing leaves your machine.
 
-[![test](https://github.com/codegobrrrr9/agent-receipt/actions/workflows/test.yml/badge.svg)](https://github.com/codegobrrrr9/agent-receipt/actions/workflows/test.yml)
+[![test](https://github.com/codegobrrrr9/plan-drift/actions/workflows/test.yml/badge.svg)](https://github.com/codegobrrrr9/plan-drift/actions/workflows/test.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)
 
 </div>
+
+> Formerly **agent-receipt**. The command is `agent-receipt` (also `plan-drift`), the skill is `/agent-receipt`, and data stays in `~/.agent-receipt`, so nothing already installed breaks.
 
 ## The problem
 
@@ -56,17 +58,17 @@ It reads file names out of the plan text (`src/a.js`, `README.md`, a directory l
 Paste into Claude Code:
 
 ```
-Install agent-receipt from https://github.com/codegobrrrr9/agent-receipt. Follow its AGENTS.md, and show me the dry run of `agent-receipt setup` before applying anything.
+Install plan-drift from https://github.com/codegobrrrr9/plan-drift. Follow its AGENTS.md, and show me the dry run of `agent-receipt setup` before applying anything.
 ```
 
 By hand:
 
 ```bash
-npx --yes --allow-git=all github:codegobrrrr9/agent-receipt drift      # works now, on your latest session log, nothing installed
-npx --yes --allow-git=all github:codegobrrrr9/agent-receipt setup      # dry run: shows the hooks and the file it would change; --apply writes it
+npx --yes --allow-git=all github:codegobrrrr9/plan-drift drift      # works now, on your latest session log, nothing installed
+npx --yes --allow-git=all github:codegobrrrr9/plan-drift setup      # dry run: shows the hooks and the file it would change; --apply writes it
 ```
 
-As a plugin: `/plugin marketplace add codegobrrrr9/agent-receipt`, then `/plugin install agent-receipt@agent-receipt`.
+As a plugin: `/plugin marketplace add codegobrrrr9/plan-drift`, then `/plugin install plan-drift@plan-drift`.
 
 `setup` adds five hooks that only record (`PreToolUse` and `PostToolUse` on `ExitPlanMode`, `Stop`, `SessionStart`, `SessionEnd`). They never answer a permission request, so Claude Code's own approve and reject work as before. `--scope project` limits it to one project.
 

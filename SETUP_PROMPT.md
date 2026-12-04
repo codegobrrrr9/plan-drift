@@ -1,9 +1,9 @@
 # Setup prompt
 
-Paste this into Claude Code to install agent-receipt:
+Paste this into Claude Code to install plan-drift:
 
 ```
-Install agent-receipt from https://github.com/codegobrrrr9/agent-receipt. Follow its AGENTS.md. Rules for the install:
+Install plan-drift from https://github.com/codegobrrrr9/plan-drift. Follow its AGENTS.md. Rules for the install:
 - Run `agent-receipt setup` first and show me the exact hooks it would add and the file it would change. Do not run it with --apply until I say yes.
 - Never overwrite an existing hook.
 - Never print, open or copy ~/.agent-receipt/key.json.
@@ -14,6 +14,6 @@ Install agent-receipt from https://github.com/codegobrrrr9/agent-receipt. Follow
 Or from a terminal, with no agent:
 
 ```bash
-npx --yes --allow-git=all github:codegobrrrr9/agent-receipt drift         # works now, nothing installed
-npx --yes --allow-git=all github:codegobrrrr9/agent-receipt setup         # dry run
+npx --yes --allow-git=all github:codegobrrrr9/plan-drift drift         # works now, nothing installed
+npx --yes --allow-git=all github:codegobrrrr9/plan-drift setup         # dry run
 ```
