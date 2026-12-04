@@ -1,17 +1,17 @@
 {
   "name": "agent-receipt",
   "owner": { "name": "codegobrrrr9", "url": "https://github.com/codegobrrrr9" },
-  "metadata": { "description": "Plan review with signed decision receipts for Claude Code.", "version": "0.1.0" },
+  "metadata": { "description": "Plan drift check and signed plan-decision receipts for Claude Code.", "version": "0.2.0" },
   "plugins": [
     {
       "name": "agent-receipt",
       "source": "./",
-      "description": "Opens a local page when the agent proposes a plan, lets you annotate and approve, request changes or deny, and writes a signed, hash-chained receipt of the decision. `agent-receipt verify` checks the chain and the agent's own session log. Adds /agent-receipt.",
-      "version": "0.1.0",
+      "description": "Checks whether the agent stayed inside the plan you approved (files the plan names vs files it edited, from its own session log) and records each plan decision as a signed, hash-chained receipt, in the background with no page. Adds /agent-receipt.",
+      "version": "0.2.0",
       "author": { "name": "codegobrrrr9" },
       "homepage": "https://github.com/codegobrrrr9/agent-receipt",
       "license": "MIT",
-      "keywords": ["plan-review", "receipt", "audit"],
+      "keywords": ["plan-drift", "scope-creep", "receipt", "audit"],
       "category": "productivity"
     }
   ]

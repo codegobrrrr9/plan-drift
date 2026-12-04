@@ -2,9 +2,9 @@
 
 # 🧾 agent-receipt
 
-**Review your coding agent's plan in a local page, and keep a signed receipt of every decision.**
+**Did your coding agent stay inside the plan you approved?**
 
-When the agent proposes a plan, a page opens where you annotate it and approve, request changes or deny. The decision is written as a signed, hash-chained receipt, and `agent-receipt verify` then reads the agent's own session log to say whether your verdict was delivered and what the agent did next. Zero dependencies. Nothing leaves your machine.
+When you approve a plan, `agent-receipt drift` compares the files the plan names with the files the agent then edited, from the agent's own session log, and lists the edits the plan never mentioned. A signed, hash-chained receipt of each decision backs it up. It runs in the background: no page, no extra click. Zero dependencies. Nothing leaves your machine.
 
 [![test](https://github.com/codegobrrrr9/agent-receipt/actions/workflows/test.yml/badge.svg)](https://github.com/codegobrrrr9/agent-receipt/actions/workflows/test.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -12,28 +12,44 @@ When the agent proposes a plan, a page opens where you annotate it and approve, 
 
 </div>
 
-## The gap
+## The problem
 
-[Plannotator](https://github.com/backnotprop/plannotator) (14K stars) proved the pattern: hook the agent's plan mode, open a local page, send your markup back as the agent's next turn. This repo is built on the same principle and adds what its own open issues ask for ([#899](https://github.com/backnotprop/plannotator/issues/899), [#3296](https://github.com/backnotprop/plannotator/issues/3296), [#3292](https://github.com/backnotprop/plannotator/issues/3292)): a durable record of **what you approved, which session got it, and whether the agent acted on it.**
-
-It is a new, much smaller build, not a fork: v0.1 does plan review only, for Claude Code only. Nothing is copied from plannotator; the design comes from its public README. It does not do code review, an inbox, HTML artifacts or sharing, and it is not a replacement for any of those.
+You approve a plan that names three files. The agent edits six. Nothing tells you, and a week later nothing records what you approved. Claude Code's plan approval is a button: it leaves no decision record and no check against what happened next.
 
 ## What you get
 
-1. **A review page** (`127.0.0.1`, one-time token): the plan rendered as Markdown, select text to comment, a general comment, and **Approve / Request changes / Deny**.
-2. **The answer goes back to the agent.** Request changes and Deny arrive as a message with your quoted selections and comments. Approve lets the plan through. (Comments on an Approve are saved in the receipt but cannot reach the agent: the hook contract has no channel for them.)
-3. **A receipt**, written before the agent is answered: the verdict, a hash of the exact plan text, your comments (secrets redacted), the session, signed with an Ed25519 key and chained to the previous receipt.
-4. **`agent-receipt verify`:** the chain (an edited, deleted, inserted, reordered or re-keyed receipt is named), then the agent's session log, receipt by receipt (illustrative output, made-up ids):
+**1. A drift check** (needs no setup, only the session log):
 
 ```
-   1  r-af8887f2  request_changes  chain ok  log: DELIVERED / FOLLOWED
-        your message is in the log; no file edits followed
-   2  r-3c91d7a0  approve          chain ok  log: DELIVERED
-        the log shows the plan approved; then 4 file(s) edited, 6 command(s) run
+$ agent-receipt drift
+plan 1: approved, DRIFT
+        plan names 3 file(s), agent edited 6; 3 not in the plan: src/db.js, src/config.js, package.json
+plan 2: approved, IN PLAN
+        plan names 4 file(s), agent edited 4
+plan 3: rejected
+```
+
+(Illustrative output, made-up files.) The same line is shown by `verify` under each approved decision.
+
+**2. A receipt for every plan decision**, written in the background by hooks: the verdict, a hash of the exact plan text, the session, signed with an Ed25519 key and chained to the previous receipt. An edited, deleted, inserted, reordered or re-keyed receipt is named by `agent-receipt verify`.
+
+```
+   1  r-af8887f2  approve   chain ok  log: DELIVERED
+        the log shows the plan approved; then 6 file(s) edited, 4 command(s) run; plan names 3 file(s), agent edited 6; 3 not in the plan: src/db.js, src/config.js, package.json
+   2  r-3c91d7a0  rejected  chain ok  log: DELIVERED / FOLLOWED
+        the log shows the plan rejected; no file edits followed
 chain ok: 2 receipt(s), head ok.
 ```
 
-Statuses: `DELIVERED`, `DELIVERED (no marker)`, `MISMATCH`, `PLAN DIFFERS`, `NOT SEEN IN LOG`; and for a rejection `FOLLOWED` or `DEVIATED` (source files edited before any new plan). Definitions: [`references/method.md`](skills/agent-receipt/references/method.md).
+**3. Optional review page** (`setup --mode review`): a local page where you annotate the plan and Approve, Request changes or Deny, with your comments sent back to the agent. It is for people in a terminal who want a visual review surface; the desktop app already has its own plan review, so observe mode (the default) leaves that alone.
+
+## How the drift check decides
+
+It reads file names out of the plan text (`src/a.js`, `README.md`, a directory like `lib/`), then compares them with the files the agent edited after the approval. An edit is "named" if its path ends with a name in the plan, or sits under a directory the plan names. It reports:
+
+- **not in the plan:** files edited that the plan does not name. This is the part to look at.
+- **named but never touched:** files the plan names that the agent neither edited nor read. Often just context the plan mentioned, so it is noisy.
+- `NO FILES NAMED`: a plan that says "the auth module" names no file, so nothing can be checked. That is reported, not passed.
 
 ## Install
 
@@ -46,29 +62,39 @@ Install agent-receipt from https://github.com/codegobrrrr9/agent-receipt. Follow
 By hand:
 
 ```bash
-npx --yes --allow-git=all github:codegobrrrr9/agent-receipt demo     # the review page on a made-up plan, nothing recorded
-npx --yes --allow-git=all github:codegobrrrr9/agent-receipt setup    # shows the hook and the file it would change; --apply writes it
+npx --yes --allow-git=all github:codegobrrrr9/agent-receipt drift      # works now, on your latest session log, nothing installed
+npx --yes --allow-git=all github:codegobrrrr9/agent-receipt setup      # dry run: shows the hooks and the file it would change; --apply writes it
 ```
 
-As a plugin: `/plugin marketplace add codegobrrrr9/agent-receipt`, then `/plugin install agent-receipt@agent-receipt`. Setup refuses if another tool (plannotator, for example) already hooks ExitPlanMode, because both would run.
+As a plugin: `/plugin marketplace add codegobrrrr9/agent-receipt`, then `/plugin install agent-receipt@agent-receipt`.
+
+`setup` adds five hooks that only record (`PreToolUse` and `PostToolUse` on `ExitPlanMode`, `Stop`, `SessionStart`, `SessionEnd`). They never answer a permission request, so Claude Code's own approve and reject work as before. `--scope project` limits it to one project.
+
+## How decisions are captured
+
+| Decision | How it is recorded |
+|---|---|
+| Approve | `PreToolUse` notes the plan, `PostToolUse` signs a receipt (`source: observed`) |
+| Reject | **No hook fires** (seen live). The receipt is written afterwards from the agent's own log (`source: observed-log`) the next time a session starts or ends, a new plan is proposed, or you run `receipts` or `verify` |
+
+So a rejection's receipt is written late: its time is when it was written, and `observed.decidedAt` holds the log's time for the decision. Your comments are not captured in observe mode, because the app does not pass them to hooks.
 
 ## Is the receipt worth anything?
 
 Pre-registered, then run ([`benchmarks/results.first.md`](benchmarks/results.first.md)):
 
 - **Tamper detection: 200 of 200** edits caught across eight kinds (change a verdict, edit a comment, change the plan hash, delete a middle receipt, delete the newest, insert a forgery, swap two, replace the key).
-- **Stolen key: 0 of 20.** Someone who has your private key can re-sign the whole chain and nothing here notices. The key lives on the same machine, so this is **tamper-evidence for you, not proof of who was at the keyboard.** An exported proof (`export`, `verify --proof`) lets a third party check a receipt with only the public key, but it proves the key signed it, not who held the key.
-- **Overhead:** hook start to review URL 104 ms median; writing a receipt 54.7 ms median (the 50 ms target was missed and not tuned).
-- **Local server:** a test matrix confirms it refuses no token, wrong token, foreign Host (DNS rebinding), foreign or missing Origin, wrong content type, oversize bodies and a second decision, and that a `</script>` inside a plan cannot run. (That is plannotator's open issue [#956](https://github.com/backnotprop/plannotator/issues/956), which concerns their server; this does not test theirs.)
+- **Stolen key: 0 of 20.** Someone who has your private key can re-sign the whole chain and nothing here notices. The key lives on the same machine, so this is **tamper-evidence for you, not proof of who was at the keyboard** and not an audit trail an outsider should rely on.
+- **Overhead (review-page hook):** 104 ms median from start to the review URL; writing a receipt 54.7 ms median (the 50 ms target was missed and not tuned).
 
 ## Honest limits
 
-- **Not yet confirmed live inside Claude Code.** The hook was built from the official hooks docs and the real shapes in session logs. The `claude` CLI login on the build machine had expired, so no real hook run has happened. Unconfirmed: the exact `tool_input` the hook receives, what a hook-issued deny looks like in the log, how a multi-minute blocking hook behaves, Windows quoting. [`docs/hook-contract.md`](docs/hook-contract.md) lists each one. Until that is done, treat v0.1 as untested against the real agent.
-- **The log cross-check is unmeasured against real sessions.** There are no hook-issued receipts yet to compare. The classifier reads the real approval and rejection wording from logs, but its accuracy is not measured.
-- **`DELIVERED` means the log shows the verdict arrived.** It does not mean the agent understood or obeyed it. `FOLLOWED` and `DEVIATED` only look at file edits.
-- Plan review only, Claude Code only, no code review, no sharing, no multi-session inbox.
-- Receipts store the plan text after secret redaction (a heuristic detector, first-benchmark recall 91.3% on its author's corpus); the hash is of the original text.
-- A timeout, a crash, no browser or a bad input leaves Claude Code to ask as usual. That is deliberate: the hook never allows by default.
+- **The drift check is a guess from file names.** It cannot see what an edit did, and it has only been looked at on a handful of real plans on one machine: its accuracy is not measured. No benchmark here claims it is right.
+- **Rejections are recorded late,** and comments are not captured in observe mode.
+- **Confirmed live** on the Claude desktop app (Windows): approve is recorded by the hooks, a rejection fires no event and is reconstructed from the log. **Not seen live:** the desktop app firing `SessionStart`/`SessionEnd` (Claude Code's own run did), the review page's deny and request-changes paths, macOS and Linux. [`docs/hook-contract.md`](docs/hook-contract.md) lists each.
+- `DELIVERED` means the log shows the verdict arrived, not that the agent understood it.
+- Plan review only, Claude Code only. No code review, no sharing, no multi-session inbox.
+- Receipts store the plan text after secret redaction (a heuristic detector); the hash is of the original text.
 
 ## Compared with the neighbours
 
@@ -76,15 +102,15 @@ From their READMEs on 2026-11-23; I have not run them.
 
 | Tool | What it does | Where it is stronger |
 |---|---|---|
-| [plannotator](https://github.com/backnotprop/plannotator) | Local review surface for plans, diffs, HTML and an inbox; many agents | Everything except receipts: code review, many hosts, sharing, a real product |
+| [plannotator](https://github.com/backnotprop/plannotator) | Local review surface for plans, diffs, HTML and an inbox; many agents | Everything except receipts and drift: code review, many hosts, sharing, a real product |
 | [Tracekit](https://github.com/Cygnux-Labs/Tracekit) | Checks and signs each tool call; risky calls wait for approval; offline verifiers | Covers every tool call, witnesses, verifiers in three languages |
 | [asqav](https://github.com/jagmarques/asqav-sdk) | Signed, hash-chained receipts for agent actions (post-quantum signatures) | Compliance-grade evidence and independent timestamping |
 
-What this one is: the annotated plan page and the receipt in one small tool, with the receipt checked against the agent's own log. I have not shown that the combination matters to anyone.
+What this one is: a small check of "did the agent stay inside the plan I approved", with a signed record of the approval. I have not shown that it matters to anyone besides its author.
 
 ## Credits
 
-Principle from [plannotator](https://github.com/backnotprop/plannotator) (MIT OR Apache-2.0); no code copied. The log reader and secret detector come from the same author's [session_wrapper](https://github.com/codegobrrrr9/session_wrapper) and [agent-residue](https://github.com/codegobrrrr9/agent-residue). Same family as [seatbelt](https://github.com/codegobrrrr9/seatbelt), [alibi](https://github.com/codegobrrrr9/alibi), [tollgate](https://github.com/codegobrrrr9/tollgate) and [handbrake](https://github.com/codegobrrrr9/metads-handbrake).
+The review-page idea comes from [plannotator](https://github.com/backnotprop/plannotator) (MIT OR Apache-2.0); no code copied. The log reader and secret detector come from the same author's [session_wrapper](https://github.com/codegobrrrr9/session_wrapper) and [agent-residue](https://github.com/codegobrrrr9/agent-residue). Same family as [seatbelt](https://github.com/codegobrrrr9/seatbelt), [alibi](https://github.com/codegobrrrr9/alibi), [tollgate](https://github.com/codegobrrrr9/tollgate) and [handbrake](https://github.com/codegobrrrr9/metads-handbrake).
 
 ## License
 

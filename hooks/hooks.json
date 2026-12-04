@@ -1,17 +1,20 @@
 {
-  "description": "agent-receipt: plan review on ExitPlanMode's permission request. Opens a local review page, writes a signed receipt of your decision, and answers the waiting agent. If anything goes wrong it prints nothing, so Claude Code asks as usual.",
+  "description": "agent-receipt (observe mode): records plan decisions in the background and never answers a permission request, so Claude Code's own approve and reject work as before. A rejection fires no hook event, so it is settled later from the session log.",
   "hooks": {
-    "PermissionRequest": [
-      {
-        "matcher": "ExitPlanMode",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/agent-receipt/scripts/agent-receipt.js\" hook",
-            "timeout": 86400
-          }
-        ]
-      }
+    "PreToolUse": [
+      { "matcher": "ExitPlanMode", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/agent-receipt/scripts/agent-receipt.js\" observe", "timeout": 20 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "ExitPlanMode", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/agent-receipt/scripts/agent-receipt.js\" observe", "timeout": 20 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/agent-receipt/scripts/agent-receipt.js\" observe", "timeout": 20 }] }
+    ],
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/agent-receipt/scripts/agent-receipt.js\" observe", "timeout": 20 }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/agent-receipt/scripts/agent-receipt.js\" observe", "timeout": 20 }] }
     ]
   }
 }

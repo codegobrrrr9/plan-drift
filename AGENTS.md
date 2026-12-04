@@ -7,8 +7,9 @@ This file is the one source of truth. `CLAUDE.md` is one line: `@AGENTS.md`.
 1. When the user asks what they approved, whether an agent followed a decision, or for proof of a decision, run `agent-receipt verify` and quote it. Do not answer from memory.
 2. Never edit, delete or re-create a receipt, `head.json` or `key.json`. A broken chain is a finding to report, not something to repair.
 3. Never run `agent-receipt setup --apply` without the user's yes in that conversation. It edits their Claude Code settings. Show the dry run first.
-4. Never approve, deny or comment on a plan on the user's behalf, and never open the review page to answer it yourself.
+4. Never approve, reject or comment on a plan on the user's behalf, and never open the optional review page to answer it yourself.
 5. Say what a receipt is: tamper-evident and checkable with the public key. It does not prove who was at the keyboard, and `DELIVERED` means the log shows the verdict arrived, not that the agent understood it.
+5b. Say what the drift check is: file names in the plan against files the agent edited. It cannot see what an edit did, its accuracy is not measured, and a plan that names no files cannot be checked.
 
 ## Working on the code
 
